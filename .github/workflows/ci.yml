@@ -189,13 +189,33 @@ jobs:
           fyrox-template upgrade --version=latest --local
           cd executor-wasm
           wasm-pack build --target=web
+
   project_manager:
     name: Project Manager
-    runs-on: windows-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, windows-latest, macos-latest ]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Build Project Manager
+
+      - name: Install linux deps
+        if: ${{ matrix.os == 'ubuntu-latest' }}
         run: |
-          cargo build --package fyrox-project-manager
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libasound2-dev libudev-dev pkg-config xorg-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libdbus-1-dev
+
+      - name: Build Project Manager (release)
+        run: cargo build --release --package fyrox-project-manager
+
+      - name: Upload Project Manager artifact
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fyrox-project-manager-${{ matrix.os }}
+          path: |
+            target/release/fyrox-project-manager
+            target/release/fyrox-project-manager.exe
